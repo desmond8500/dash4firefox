@@ -5,6 +5,6 @@
   "scripts": {
     "build": "sh build.sh",
     "check": "node tests/extract.check.mjs && node tests/popup.check.mjs",
-    "lint": "web-ext lint --source-dir extension"
+    "lint": "web-ext lint --source-dir extension --self-hosted"
   }
 }

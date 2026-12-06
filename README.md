@@ -50,7 +50,7 @@ Une autre adresse d'API (essai en local…) demande l'accès à ce site au momen
 
 ## Développer
 
-- Code sans étape de compilation (JavaScript, Manifest V3, Firefox 115 et plus).
+- Code sans étape de compilation (JavaScript, Manifest V3, Firefox 128 et plus).
 - `extension/extract.js` est injecté dans l'onglet au clic ; il renvoie un objet `{ site, designation, reference, barcode, brand, price: { amount, currency, tax }, image, description, url }`. Un nouveau site = une fonction de plus à côté de `amazon()` et `tevah()`.
 - Vérifications (Playwright) :
   ```sh

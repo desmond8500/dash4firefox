@@ -51,7 +51,7 @@ jobs:
         run: |
           npm install -g web-ext playwright
           npx playwright install --with-deps chromium
-          web-ext lint --source-dir extension --warnings-as-errors=false
+          web-ext lint --source-dir extension --self-hosted
           NODE_PATH=$(npm root -g) node tests/extract.check.mjs
           NODE_PATH=$(npm root -g) node tests/popup.check.mjs
 
