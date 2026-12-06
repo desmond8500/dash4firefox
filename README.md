@@ -68,4 +68,5 @@ Les sélecteurs de Tevah sont écrits pour une boutique PrestaShop/WooCommerce c
 
 ## Versions
 
+- **1.0.1** — Première version signée par Mozilla (même contenu que 1.0.0 ; Firefox 128 minimum).
 - **1.0.0** — Première version : Amazon, Tevah et sites à données structurées ; connexion, doublons, marque et fournisseur créés à la volée, prix en devise, image, lien, sélection au clic droit.

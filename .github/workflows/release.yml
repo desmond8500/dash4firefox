@@ -60,7 +60,7 @@ jobs:
         if: steps.v.outputs.signed_release != 'true' && env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
         run: |
           web-ext sign --source-dir extension --artifacts-dir signed --channel unlisted \
-            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 1800
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 1800000
           mkdir -p dist
           mv signed/*.xpi "dist/${{ steps.v.outputs.file }}"
           echo "signed=true" >> "$GITHUB_OUTPUT"
