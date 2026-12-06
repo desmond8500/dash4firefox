@@ -1,17 +1,19 @@
 # Version publiée = "version" de extension/manifest.json.
-# À chaque push sur main qui touche l'extension (ou à la main : Actions › Release › Run workflow) :
-#   1. vérifie l'extension (web-ext lint + tests de lecture des pages) ;
-#   2. la fait signer par Mozilla (canal « unlisted » : pas publiée sur addons.mozilla.org) si les secrets
-#      AMO_JWT_ISSUER et AMO_JWT_SECRET sont définis, sinon construit un .xpi non signé ;
-#   3. publie la release GitHub v<version> avec dash4-articles-<version>.xpi ;
-#   4. une fois signée, ajoute la version à updates.json : les Firefox qui l'ont installée se mettent à jour seuls.
+# À chaque push sur main qui touche l'extension, à la main (Actions › Release › Run workflow) et toutes les heures :
+#   1. si la version n'a jamais été envoyée à Mozilla : vérification (web-ext lint + tests), envoi pour signature
+#      (canal « unlisted » : pas publiée sur le catalogue), et release GitHub provisoire non signée ;
+#   2. dès que Mozilla l'a approuvée : la release v<version> reçoit le .xpi signé et updates.json la référence
+#      (les Firefox qui ont l'extension se mettent à jour seuls).
+# Secrets requis : AMO_JWT_ISSUER, AMO_JWT_SECRET (clés d'API addons.mozilla.org). Sans eux : .xpi non signé.
 name: Release
 
 on:
   push:
     branches: [main]
-    paths: ['extension/**', '.github/workflows/release.yml']
+    paths: ['extension/**', 'scripts/**', '.github/workflows/release.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
 
 permissions:
   contents: write
@@ -41,13 +43,21 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           echo "file=dash4-articles-$VERSION.xpi" >> "$GITHUB_OUTPUT"
-          # Déjà signée ? On ne re-signe pas une version (Mozilla refuse un numéro déjà soumis).
           if gh release view "v$VERSION" --json body -q .body 2>/dev/null | grep -q 'Signée par Mozilla'; then
-            echo "signed_release=true" >> "$GITHUB_OUTPUT"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+            echo "v$VERSION est déjà publiée signée : rien à faire."
           fi
+          [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ] && echo "keys=true" >> "$GITHUB_OUTPUT" || true
+
+      - name: État chez Mozilla
+        id: amo
+        if: steps.v.outputs.done != 'true' && steps.v.outputs.keys == 'true'
+        run: |
+          mkdir -p dist
+          node scripts/amo.mjs "${{ steps.v.outputs.version }}" "dist/${{ steps.v.outputs.file }}"
 
       - name: Vérifier
-        if: steps.v.outputs.signed_release != 'true'
+        if: steps.v.outputs.done != 'true' && (steps.v.outputs.keys != 'true' || steps.amo.outputs.amo == 'none')
         run: |
           npm install -g web-ext playwright
           npx playwright install --with-deps chromium
@@ -55,41 +65,40 @@ jobs:
           NODE_PATH=$(npm root -g) node tests/extract.check.mjs
           NODE_PATH=$(npm root -g) node tests/popup.check.mjs
 
-      - name: Signer (Mozilla, non listée)
-        id: sign
-        if: steps.v.outputs.signed_release != 'true' && env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
+      - name: Envoyer à Mozilla pour signature
+        if: steps.amo.outputs.amo == 'none'
         run: |
+          # Attente courte : l'approbation peut prendre des heures ; les passages horaires récupèrent le fichier signé.
           web-ext sign --source-dir extension --artifacts-dir signed --channel unlisted \
-            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 1800000
-          mkdir -p dist
-          mv signed/*.xpi "dist/${{ steps.v.outputs.file }}"
-          echo "signed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Construire (non signé)
-        if: steps.v.outputs.signed_release != 'true' && steps.sign.outputs.signed != 'true'
-        run: sh build.sh
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 300000 \
+          && mv signed/*.xpi "dist/${{ steps.v.outputs.file }}" && echo "Signée tout de suite." \
+          || echo "Envoyée : en attente d'approbation par Mozilla."
 
       - name: Publier la release
-        if: steps.v.outputs.signed_release != 'true'
+        if: steps.v.outputs.done != 'true' && steps.amo.outputs.amo != 'rejected'
         run: |
           TAG=${{ steps.v.outputs.tag }}
           FILE=dist/${{ steps.v.outputs.file }}
-          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
-            NOTES="Signée par Mozilla : glisser le fichier .xpi dans Firefox (ou l'ouvrir depuis ce lien) pour l'installer. Mises à jour automatiques."
-            PRE=""
+          if [ -f "$FILE" ] && unzip -l "$FILE" | grep -Eq 'META-INF/(mozilla\.rsa|cose\.sig)'; then
+            echo "signed=true" >> "$GITHUB_ENV"
+            NOTES="Signée par Mozilla : cliquer sur le fichier .xpi depuis Firefox (ou le glisser dans Firefox) pour l'installer. Mises à jour automatiques."
+            PRE="--prerelease=false"
           else
-            NOTES="Non signée (secrets AMO_JWT_ISSUER / AMO_JWT_SECRET absents) : à charger dans about:debugging › Charger un module complémentaire temporaire."
+            # Pas encore signée : release provisoire non signée (une seule fois)
+            if gh release view "$TAG" >/dev/null 2>&1; then echo "Toujours en attente de Mozilla."; exit 0; fi
+            sh build.sh
+            NOTES="Provisoire, non signée (signature Mozilla en attente ou clés absentes) : à charger dans about:debugging › Charger un module complémentaire temporaire. Remplacée automatiquement par la version signée dès son approbation."
             PRE="--prerelease"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$FILE" --clobber
-            gh release edit "$TAG" --notes "$NOTES" $([ -z "$PRE" ] && echo "--prerelease=false")
+            gh release edit "$TAG" --notes "$NOTES" $PRE --latest
           else
             gh release create "$TAG" "$FILE" --title "Dash4 — Articles $TAG" --notes "$NOTES" $PRE --target "$GITHUB_SHA"
           fi
 
       - name: Mettre à jour updates.json
-        if: steps.sign.outputs.signed == 'true'
+        if: env.signed == 'true'
         run: |
           VERSION=${{ steps.v.outputs.version }}
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.v.outputs.tag }}/${{ steps.v.outputs.file }}"

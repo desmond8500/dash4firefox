@@ -39,7 +39,7 @@ Droits : il faut `stock.create` ; le bloc « Prix d'achat » n'apparaît qu'avec
 2. Dans ce dépôt GitHub : *Settings › Secrets and variables › Actions › New repository secret* :
    - `AMO_JWT_ISSUER` = l'émetteur JWT ;
    - `AMO_JWT_SECRET` = le secret JWT.
-3. *Actions › Release › Run workflow* : la version actuelle est signée par Mozilla (canal « non listé » : l'extension n'apparaît pas sur le catalogue public) et la release est remplacée par le `.xpi` signé.
+3. *Actions › Release › Run workflow* : la version actuelle est envoyée à Mozilla (canal « non listé » : l'extension n'apparaît pas sur le catalogue public). L'approbation peut prendre de quelques minutes à quelques heures (plus long pour la toute première version) ; le workflow vérifie toutes les heures et remplace la release par le `.xpi` signé dès qu'il est disponible.
 
 ## Options
 
