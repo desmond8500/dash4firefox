@@ -1,0 +1,110 @@
+# Version publiée = "version" de extension/manifest.json.
+# À chaque push sur main qui touche l'extension (ou à la main : Actions › Release › Run workflow) :
+#   1. vérifie l'extension (web-ext lint + tests de lecture des pages) ;
+#   2. la fait signer par Mozilla (canal « unlisted » : pas publiée sur addons.mozilla.org) si les secrets
+#      AMO_JWT_ISSUER et AMO_JWT_SECRET sont définis, sinon construit un .xpi non signé ;
+#   3. publie la release GitHub v<version> avec dash4-articles-<version>.xpi ;
+#   4. une fois signée, ajoute la version à updates.json : les Firefox qui l'ont installée se mettent à jour seuls.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['extension/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Version
+        id: v
+        run: |
+          VERSION=$(node -p "require('./extension/manifest.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "file=dash4-articles-$VERSION.xpi" >> "$GITHUB_OUTPUT"
+          # Déjà signée ? On ne re-signe pas une version (Mozilla refuse un numéro déjà soumis).
+          if gh release view "v$VERSION" --json body -q .body 2>/dev/null | grep -q 'Signée par Mozilla'; then
+            echo "signed_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Vérifier
+        if: steps.v.outputs.signed_release != 'true'
+        run: |
+          npm install -g web-ext playwright
+          npx playwright install --with-deps chromium
+          web-ext lint --source-dir extension --warnings-as-errors=false
+          NODE_PATH=$(npm root -g) node tests/extract.check.mjs
+          NODE_PATH=$(npm root -g) node tests/popup.check.mjs
+
+      - name: Signer (Mozilla, non listée)
+        id: sign
+        if: steps.v.outputs.signed_release != 'true' && env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
+        run: |
+          web-ext sign --source-dir extension --artifacts-dir signed --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 1800
+          mkdir -p dist
+          mv signed/*.xpi "dist/${{ steps.v.outputs.file }}"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Construire (non signé)
+        if: steps.v.outputs.signed_release != 'true' && steps.sign.outputs.signed != 'true'
+        run: sh build.sh
+
+      - name: Publier la release
+        if: steps.v.outputs.signed_release != 'true'
+        run: |
+          TAG=${{ steps.v.outputs.tag }}
+          FILE=dist/${{ steps.v.outputs.file }}
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            NOTES="Signée par Mozilla : glisser le fichier .xpi dans Firefox (ou l'ouvrir depuis ce lien) pour l'installer. Mises à jour automatiques."
+            PRE=""
+          else
+            NOTES="Non signée (secrets AMO_JWT_ISSUER / AMO_JWT_SECRET absents) : à charger dans about:debugging › Charger un module complémentaire temporaire."
+            PRE="--prerelease"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+            gh release edit "$TAG" --notes "$NOTES" $([ -z "$PRE" ] && echo "--prerelease=false")
+          else
+            gh release create "$TAG" "$FILE" --title "Dash4 — Articles $TAG" --notes "$NOTES" $PRE --target "$GITHUB_SHA"
+          fi
+
+      - name: Mettre à jour updates.json
+        if: steps.sign.outputs.signed == 'true'
+        run: |
+          VERSION=${{ steps.v.outputs.version }}
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.v.outputs.tag }}/${{ steps.v.outputs.file }}"
+          node -e '
+            const fs = require("fs");
+            const [version, url] = process.argv.slice(1);
+            const data = JSON.parse(fs.readFileSync("updates.json", "utf8"));
+            const addon = data.addons["dash4-articles@yonkou.info"];
+            addon.updates = addon.updates.filter((u) => u.version !== version);
+            addon.updates.push({ version, update_link: url });
+            fs.writeFileSync("updates.json", JSON.stringify(data, null, 2) + "\n");
+          ' "$VERSION" "$URL"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates.json
+          git commit -m "updates.json : version $VERSION signée" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Dash4 — Nouvel article</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon.svg" alt="" width="22" height="22">
+    <strong>Nouvel article Dash4</strong>
+    <span id="who" class="hint"></span>
+    <button id="settings" type="button" class="icon" title="Options">⚙</button>
+  </header>
+
+  <!-- Connexion -->
+  <form id="login" hidden>
+    <p class="hint">Connectez-vous avec votre compte Dash4 (gestionnaire).</p>
+    <label>Adresse e-mail <input name="email" type="email" autocomplete="username" required></label>
+    <label>Mot de passe <input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="error" data-error="login"></p>
+    <div class="actions"><button type="submit" class="primary">Se connecter</button></div>
+  </form>
+
+  <!-- Saisie de l'article -->
+  <form id="article" hidden novalidate>
+    <p id="source" class="hint"></p>
+    <div id="duplicates" class="notice" hidden></div>
+
+    <div class="row">
+      <div id="imageBox" class="image" hidden>
+        <img id="image" alt="">
+        <label class="check"><input name="withImage" type="checkbox" checked> Image</label>
+      </div>
+      <label class="grow">Désignation *
+        <textarea name="designation" rows="3" maxlength="255" required></textarea>
+        <span class="error" data-error="designation"></span>
+      </label>
+    </div>
+
+    <div class="grid">
+      <label>Référence
+        <input name="reference" maxlength="100">
+        <span class="error" data-error="reference"></span>
+      </label>
+      <label>Code-barres
+        <input name="barcode" maxlength="100" inputmode="numeric">
+        <span class="error" data-error="barcode"></span>
+      </label>
+      <label>Marque
+        <input name="brand" list="brands" maxlength="255" autocomplete="off">
+        <datalist id="brands"></datalist>
+        <span class="hint" data-hint="brand"></span>
+      </label>
+      <label>Fournisseur
+        <input name="provider" list="providers" maxlength="255" autocomplete="off">
+        <datalist id="providers"></datalist>
+        <span class="hint" data-hint="provider"></span>
+      </label>
+      <label>Catégorie
+        <select name="category">
+          <option value="central">Centrale</option>
+          <option value="device">Organe</option>
+          <option value="cable">Câble</option>
+          <option value="accessory">Accessoires</option>
+          <option value="service">Main-d'œuvre / forfait</option>
+          <option value="other">Autre</option>
+        </select>
+      </label>
+      <label>Unité
+        <input name="unit" maxlength="20" placeholder="u, m, lot…">
+      </label>
+    </div>
+
+    <fieldset id="costBox" hidden>
+      <legend>Prix d'achat</legend>
+      <div class="grid">
+        <label>Montant
+          <input name="price" inputmode="decimal">
+          <span class="error" data-error="foreign_price"></span>
+        </label>
+        <label>Devise
+          <select name="currency">
+            <option value="EUR">Euro (€)</option>
+            <option value="USD">Dollar ($)</option>
+            <option value="XOF">Franc CFA</option>
+          </select>
+        </label>
+      </div>
+      <p id="costHint" class="hint"></p>
+    </fieldset>
+
+    <details>
+      <summary>Description</summary>
+      <textarea name="description" rows="5" maxlength="10000"></textarea>
+    </details>
+
+    <label class="check"><input name="withLink" type="checkbox" checked> Ajouter le lien de la page à l'article</label>
+
+    <p class="error" data-error="form"></p>
+    <div class="actions">
+      <button type="button" id="reload">Relire la page</button>
+      <button type="submit" class="primary" id="create">Créer l'article</button>
+    </div>
+    <p class="hint small">Astuce : sélectionnez un texte sur la page, clic droit › « Dash4 : utiliser comme… » pour corriger un champ.</p>
+  </form>
+
+  <!-- Résultat -->
+  <section id="done" hidden>
+    <p class="success">✓ Article créé : <strong id="doneName"></strong></p>
+    <ul id="doneNotes" class="hint"></ul>
+    <div class="actions">
+      <button type="button" id="again">Nouvel article</button>
+      <a id="open" class="button primary" target="_blank" rel="noopener">Ouvrir dans Dash4</a>
+    </div>
+  </section>
+
+  <p id="message" class="hint" hidden></p>
+
+  <script src="api.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

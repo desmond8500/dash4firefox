@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Dash4 — Options</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body class="options">
+  <h1>Dash4 — Articles</h1>
+  <form id="form">
+    <label>Adresse de l'API
+      <input id="apiUrl" type="url" required placeholder="https://api.dash4.yonkou.info/api">
+    </label>
+    <label>Adresse de Dash4 (web)
+      <input id="webUrl" type="url" required placeholder="https://dash4.yonkou.info">
+    </label>
+    <p class="hint">Une autre adresse que celle de production demande l'accès à ce site (Firefox le propose à l'enregistrement).</p>
+    <div class="actions">
+      <button type="submit" class="primary">Enregistrer</button>
+      <span id="status" class="hint"></span>
+    </div>
+  </form>
+  <hr>
+  <p id="session" class="hint"></p>
+  <button id="logout" type="button" hidden>Se déconnecter</button>
+  <script src="api.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

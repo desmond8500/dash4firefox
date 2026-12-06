@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Dash4 — Articles",
+  "short_name": "Dash4",
+  "version": "1.0.0",
+  "description": "Crée un article du stock Dash4 depuis une fiche produit (Amazon, Tevah…) : désignation, référence, marque, prix et image repris de la page.",
+  "author": "Dash4",
+  "homepage_url": "https://github.com/desmond8500/dash4firefox",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "action": {
+    "default_title": "Créer un article Dash4",
+    "default_popup": "popup.html",
+    "default_icon": "icons/icon.svg"
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://api.dash4.yonkou.info/*",
+    "*://*.media-amazon.com/*",
+    "*://*.ssl-images-amazon.com/*",
+    "*://*.tevah.fr/*"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "dash4-articles@yonkou.info",
+      "strict_min_version": "115.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      },
+      "update_url": "https://raw.githubusercontent.com/desmond8500/dash4firefox/main/updates.json"
+    }
+  }
+}

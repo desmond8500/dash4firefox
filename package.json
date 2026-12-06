@@ -1,0 +1,10 @@
+{
+  "name": "dash4firefox",
+  "private": true,
+  "description": "Extension Firefox « Dash4 — Articles » : crée un article du stock Dash4 depuis une fiche produit.",
+  "scripts": {
+    "build": "sh build.sh",
+    "check": "node tests/extract.check.mjs && node tests/popup.check.mjs",
+    "lint": "web-ext lint --source-dir extension"
+  }
+}
