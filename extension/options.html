@@ -23,6 +23,14 @@
   <hr>
   <p id="session" class="hint"></p>
   <button id="logout" type="button" hidden>Se déconnecter</button>
+  <hr>
+  <h2>Mises à jour</h2>
+  <p class="hint">Version installée : <strong id="version"></strong>. Les nouvelles versions sont recherchées toutes les 6 heures ; une version signée s'installe toute seule.</p>
+  <p id="updateState" class="hint"></p>
+  <div class="actions" style="justify-content:flex-start">
+    <button id="checkUpdate" type="button">Rechercher une mise à jour</button>
+    <a id="installUpdate" class="button primary" hidden target="_blank" rel="noopener">Installer</a>
+  </div>
   <script src="api.js"></script>
   <script src="options.js"></script>
 </body>

@@ -50,6 +50,7 @@ function siteLabel(page) {
   if (!page) return '';
   if (page.site === 'amazon') return 'Amazon';
   if (page.site === 'tevah') return 'Tevah';
+  if (page.site === 'alibaba') return 'Alibaba';
   const parts = page.host.replace(/^www\./, '').split('.');
   const name = parts.length > 1 ? parts[parts.length - 2] : parts[0];
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -57,6 +58,7 @@ function siteLabel(page) {
 
 // --- Démarrage -------------------------------------------------------------------------------
 async function init() {
+  renderUpdate();
   const pattern = await apiOriginPattern();
   if (pattern && !(await browser.permissions.contains({ origins: [pattern] }))) {
     message("L'extension n'a pas accès à l'adresse de l'API : ouvrez les options (⚙) et enregistrez-la à nouveau.");
@@ -75,6 +77,27 @@ async function init() {
     return;
   }
   await loadArticleForm();
+}
+
+// --- Mise à jour disponible -----------------------------------------------------------------------
+async function renderUpdate() {
+  const { update } = await browser.storage.local.get('update');
+  const box = $('update');
+  const latest = update && update.latest;
+  if (!latest || compareVersion(latest.version, browser.runtime.getManifest().version) <= 0) { box.hidden = true; return; }
+  $('updateText').textContent = latest.signed
+    ? `Version ${latest.version} disponible.`
+    : `Version ${latest.version} disponible (non signée : à charger dans about:debugging).`;
+  $('updateButton').onclick = () => {
+    browser.tabs.create({ url: latest.signed ? latest.url : latest.page });
+    window.close();
+  };
+  box.hidden = false;
+}
+function compareVersion(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
+  return 0;
 }
 
 function renderWho() {
@@ -158,9 +181,12 @@ async function loadArticleForm() {
   form.category.value = settings.lastCategory || 'device';
 
   // Fournisseur : celui du site s'il existe, sinon son nom (créé à l'enregistrement)
+  // (Alibaba : le vendeur de la fiche est le fournisseur)
   const label = siteLabel(page);
-  const existingProvider = label && state.providers.find((p) => norm(p.name).includes(norm(label)));
-  form.provider.value = existingProvider ? existingProvider.name : label;
+  const supplier = page?.supplier || '';
+  const existingProvider = (supplier && findByName(state.providers, supplier))
+    || (!supplier && label && state.providers.find((p) => norm(p.name).includes(norm(label))));
+  form.provider.value = existingProvider ? existingProvider.name : supplier || label;
 
   // Prix
   let price = v.price && v.price.amount ? { ...v.price } : null;
@@ -171,7 +197,8 @@ async function loadArticleForm() {
     if (['EUR', 'USD', 'XOF'].includes(price.currency)) form.currency.value = price.currency;
     state.priceNote = price.currency && !['EUR', 'USD', 'XOF'].includes(price.currency)
       ? `Prix lu en ${price.currency} : convertissez-le en euro, en dollar ou en F CFA.`
-      : price.tax === 'HT' ? 'Prix hors taxes lu sur la page.' : '';
+      : price.tax === 'HT' ? 'Prix hors taxes lu sur la page.'
+        : price.note ? `Prix ${price.note}.` : '';
   } else {
     state.priceNote = showCost && page ? 'Aucun prix trouvé sur la page.' : '';
   }

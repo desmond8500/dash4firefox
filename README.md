@@ -1,19 +1,19 @@
 # Dash4 — Articles (extension Firefox)
 
-Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (tous les pays), **Tevah** et tout site qui décrit ses produits en données structurées (JSON-LD, microdonnées, balises meta).
+Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (tous les pays), **Alibaba**, **Tevah** et tout site qui décrit ses produits en données structurées (JSON-LD, microdonnées, balises meta).
 
 ## Ce qui est repris de la page
 
-| Champ Dash4 | Amazon | Tevah | Autres sites |
-|---|---|---|---|
-| Désignation | titre du produit | titre (h1) | JSON-LD / og:title / h1 |
-| Référence | « Numéro du modèle », « Référence fabricant » ; à défaut l'ASIN | « Référence » / SKU | mpn, sku, « Réf. : » |
-| Code-barres | EAN des détails | EAN13 | gtin13, gtin… |
-| Marque | détails ou « Visiter la boutique X » | logo du fabricant, « Marque » | brand |
-| Fournisseur | « Amazon » (existant si un fournisseur contient ce nom) | « Tevah » (idem) | nom du site |
-| Prix d'achat | prix affiché, devise selon le pays (€, $) | **prix HT** de préférence au TTC | offre JSON-LD, prix HT, prix affiché |
-| Image | image principale en grande taille | image de couverture | image du produit |
-| Description | points clés | description courte | description |
+| Champ Dash4 | Amazon | Alibaba | Tevah | Autres sites |
+|---|---|---|---|---|
+| Désignation | titre du produit | titre (h1) | titre (h1) | JSON-LD / og:title / h1 |
+| Référence | « Numéro du modèle », « Référence fabricant » ; à défaut l'ASIN | « Model Number » des attributs clés | « Référence » / SKU | mpn, sku, « Réf. : » |
+| Code-barres | EAN des détails | EAN s'il est indiqué | EAN13 | gtin13, gtin… |
+| Marque | détails ou « Visiter la boutique X » | « Brand Name » | logo du fabricant, « Marque » | brand |
+| Fournisseur | « Amazon » (existant si un fournisseur contient ce nom) | **le vendeur** (nom de la société) | « Tevah » (idem) | nom du site |
+| Prix d'achat | prix affiché, devise selon le pays (€, $) | prix du **premier palier** de quantité (US$), palier et commande minimum rappelés | **prix HT** de préférence au TTC | offre JSON-LD, prix HT, prix affiché |
+| Image | image principale en grande taille | image principale en taille d'origine | image de couverture | image du produit |
+| Description | points clés | attributs clés | description courte | description |
 
 Tout se corrige avant l'envoi. Pour un champ mal lu : sélectionner le bon texte sur la page, **clic droit › Dash4 : utiliser comme… › Référence** (ou autre) puis rouvrir l'extension (le champ choisi est souligné).
 
@@ -28,10 +28,16 @@ Droits : il faut `stock.create` ; le bloc « Prix d'achat » n'apparaît qu'avec
 
 ## Installer
 
-**Dernière version : [Releases](https://github.com/desmond8500/dash4firefox/releases/latest)** → fichier `dash4-articles-<version>.xpi`.
+**Dernière version : [Releases](https://github.com/desmond8500/dash4firefox/releases)** → fichier `dash4-articles-<version>.xpi`.
 
 - **Version signée** (release marquée « Signée par Mozilla ») : cliquer sur le `.xpi` depuis Firefox, ou le glisser dans une fenêtre Firefox › « Ajouter ». L'extension se met ensuite à jour toute seule (via `updates.json`).
 - **Version non signée** (pré-release) : `about:debugging#/runtime/this-firefox` › « Charger un module complémentaire temporaire… » › choisir le `.xpi`. Elle disparaît à la fermeture de Firefox.
+
+### Mises à jour automatiques
+
+- **Version signée** : Firefox lit `updates.json` et installe seul les nouvelles versions ; l'extension lui demande de vérifier toutes les 6 heures et applique la mise à jour dès qu'elle est téléchargée (sans attendre un redémarrage).
+- **Dans tous les cas** : l'extension compare sa version à la dernière release GitHub toutes les 6 heures. Une version plus récente affiche **« ↑ »** sur l'icône et un bandeau **« Version x disponible — Mettre à jour »** dans la popup (le bouton ouvre le `.xpi` signé, que Firefox propose d'installer, ou la page de la release si elle n'est pas encore signée).
+- Options (⚙) › « Rechercher une mise à jour » : vérification immédiate.
 
 ### Activer la signature (une seule fois)
 
@@ -68,5 +74,6 @@ Les sélecteurs de Tevah sont écrits pour une boutique PrestaShop/WooCommerce c
 
 ## Versions
 
+- **1.1.0** — Alibaba (vendeur comme fournisseur, prix par paliers, attributs clés) ; prix en fourchette « 10 - 15 $ » lus correctement ; mises à jour automatiques (vérification toutes les 6 h, « ↑ » sur l'icône, bandeau dans la popup, recherche manuelle dans les options).
 - **1.0.1** — Première version signée par Mozilla (même contenu que 1.0.0 ; Firefox 128 minimum).
 - **1.0.0** — Première version : Amazon, Tevah et sites à données structurées ; connexion, doublons, marque et fournisseur créés à la volée, prix en devise, image, lien, sélection au clic droit.

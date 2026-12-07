@@ -43,7 +43,8 @@
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
     let s = clean(raw).replace(/[^\d.,'\s]/g, ' ').trim();
-    const m = s.match(/\d[\d\s.,']*/);
+    // Premier nombre seulement : « 10.00 - 15.00 » (fourchette) → 10.00 ; les milliers sont groupés par 3 chiffres
+    const m = s.match(/\d{1,3}(?:[\s'.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d+)?/);
     if (!m) return null;
     s = m[0].replace(/[\s']/g, '');
     const lastComma = s.lastIndexOf(',');
@@ -67,7 +68,7 @@
     if (amount == null) return null;
     return { amount, currency: currencyOf(String(raw)) || currencyHint || '' };
   }
-  const PRICE_RE = /(?:€|\$|£|EUR|USD|CHF|CFA)\s?\d[\d\s.,  ]*|\d[\d\s.,  ]*\s?(?:€|\$|£|EUR|USD|CHF|F\s?CFA|FCFA)/i;
+  const PRICE_RE = /(?:€|(?:US|CA|AU)?\s?\$|£|EUR|USD|CHF|CFA)\s?\d[\d\s.,  ]*|\d[\d\s.,  ]*\s?(?:€|\$|£|EUR|USD|CHF|F\s?CFA|FCFA)/i;
 
   // --- Données structurées ---------------------------------------------------------------------
   function jsonLdProducts() {
@@ -172,12 +173,12 @@
   const REF_LABELS = [
     /^r[ée]f[ée]rence\s+(fabricant|constructeur|du\s+fabricant)$/i,
     /^(num[ée]ro\s+(de\s+)?pi[eè]ce|part\s*number|mpn)$/i,
-    /^(num[ée]ro\s+du\s+mod[eè]le(\s+de\s+l'article)?|item\s+model\s+number|model\s+number|mod[eè]le)$/i,
+    /^(num[ée]ro\s+(du|de)\s+mod[eè]le(\s+de\s+l'article)?|item\s+model\s+number|model\s*(number|no\.?)|mod[eè]le)$/i,
     /^r[ée]f(\.|[ée]rence)?(\s+(produit|article|fournisseur))?$/i,
     /^(code\s+(article|produit)|sku)$/i,
   ];
   const BARCODE_LABELS = [/^(ean|ean\s*13|gtin|code[-\s]?barres?|upc)$/i];
-  const BRAND_LABELS = [/^(marque|brand|fabricant|manufacturer|constructeur)$/i];
+  const BRAND_LABELS = [/^(marque|brand|fabricant|manufacturer|constructeur|brand\s+name|nom\s+de\s+(la\s+)?marque)$/i];
   const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9\-_./+ ]{1,39}$/;
 
   /** Prix lu à côté d'un libellé (« Prix HT », « HT »…) : préféré au TTC pour un coût d'achat. */
@@ -288,6 +289,52 @@
     };
   }
 
+  // --- Alibaba (prix par paliers de quantité, en dollars par défaut ; vendeur = fournisseur) ------------
+  /** Paires « libellé / valeur » rangées dans deux blocs voisins (attributs clés d'Alibaba). */
+  function divPairs(root) {
+    const pairs = [];
+    for (const el of $$('[class*="attribute" i] [class*="item" i], [class*="attr" i] li, [class*="property" i] [class*="item" i]', root)) {
+      const kids = Array.from(el.children);
+      if (kids.length === 2 && text(kids[0]).length <= 45) pairs.push([text(kids[0]), text(kids[1])]);
+    }
+    return pairs.map(([k, v]) => [k.replace(/[:：]/g, '').trim(), v]);
+  }
+  function alibaba() {
+    const pairs = [...divPairs(document.body), ...labelPairs(document.body)];
+    // Paliers : « 2 - 99 pieces  US$12.50 », « >= 500 pieces  $9.80 » ; le premier (plus petite quantité) sert de coût
+    const tiers = [];
+    for (const item of $$('[class*="price-item" i], [class*="ladder-price" i] > div, [class*="price-list" i] > div')) {
+      const t = text(item);
+      const m = t.match(PRICE_RE);
+      const p = m && priceFrom(m[0], 'USD');
+      if (p) tiers.push({ ...p, label: clean(t.replace(m[0], '')).slice(0, 40) });
+    }
+    let price = tiers[0] || null;
+    if (!price) {
+      const el = $$('[class*="price" i]').find((e) => e.children.length <= 4 && PRICE_RE.test(text(e)) && text(e).length < 60);
+      const m = el && text(el).match(PRICE_RE);
+      price = m ? priceFrom(m[0], 'USD') : null;
+    }
+    const moq = (document.body.innerText.match(/(?:Min\.?\s*order|Minimum order quantity|Commande\s+min(?:imum|\.)?)\s*[:：]?\s*([\d\s.,]+\s*[A-Za-zéè()]+)/i) || [])[1];
+    if (price) {
+      price.note = [tiers.length > 1 && tiers[0].label ? `prix pour ${tiers[0].label}` : '', moq ? `commande min. ${clean(moq)}` : '']
+        .filter(Boolean).join(', ');
+    }
+    const supplierEl = $('[class*="company-name" i] a, a[class*="company-name" i], [class*="company-name" i], [class*="supplier-name" i] a, [class*="supplier-name" i]');
+    const imgEl = $('[class*="main-image" i] img, [class*="detail-gallery" i] img, [class*="image-view" i] img, [class*="gallery" i] img');
+    const keyAttrs = pairs.filter(([k, v]) => k && v && k.length <= 45 && v.length <= 80).slice(0, 12).map(([k, v]) => `${k} : ${v}`);
+    return {
+      designation: text($('[class*="product-title" i] h1, h1[class*="title" i], h1')),
+      reference: findLabeled(pairs, REF_LABELS, CODE_RE),
+      barcode: findLabeled(pairs, BARCODE_LABELS, /^\d{8,14}$/),
+      brand: findLabeled(pairs, BRAND_LABELS),
+      price,
+      image: imgEl ? absUrl(imgEl.getAttribute('data-src') || imgEl.getAttribute('src')).replace(/_\d+x\d+(q\d+)?\.(jpg|png|webp)(_\.webp)?$/i, '') : '',
+      description: Array.from(new Set(keyAttrs)).join('\n'),
+      supplier: text(supplierEl).slice(0, 255),
+    };
+  }
+
   // --- Générique --------------------------------------------------------------------------------
   function generic() {
     const main = $('main') || $('[role="main"]') || document.body;
@@ -307,9 +354,12 @@
 
   // --- Fusion -----------------------------------------------------------------------------------
   const host = location.hostname;
-  const site = /(^|\.)amazon\.[a-z.]+$/i.test(host) ? 'amazon' : /(^|\.)tevah\.[a-z.]+$/i.test(host) ? 'tevah' : 'generic';
+  const site = /(^|\.)amazon\.[a-z.]+$/i.test(host) ? 'amazon'
+    : /(^|\.)tevah\.[a-z.]+$/i.test(host) ? 'tevah'
+      : /(^|\.)alibaba\.com$/i.test(host) ? 'alibaba' : 'generic';
+  const SITES = { amazon, tevah, alibaba };
   const sources = [];
-  try { sources.push(site === 'amazon' ? amazon() : site === 'tevah' ? tevah() : {}); } catch (e) { sources.push({}); }
+  try { sources.push(SITES[site] ? SITES[site]() : {}); } catch (e) { sources.push({}); }
   for (const fn of [fromJsonLd, fromMicrodata, fromMeta]) {
     try { sources.push(fn()); } catch { sources.push({}); }
   }
@@ -327,7 +377,7 @@
     url: location.href.split('#')[0],
     origin: location.origin,
     host,
-    designation: pick('designation').replace(/\s*[|–-]\s*(Amazon\.[a-z.]+|Tevah[^|–-]*)$/i, '').slice(0, 255),
+    designation: pick('designation').replace(/\s*[|–-]\s*(Amazon\.[a-z.]+|Tevah[^|–-]*|Alibaba\.com)$/i, '').slice(0, 255),
     reference: pick('reference').slice(0, 100),
     barcode: pick('barcode').replace(/\D/g, '').slice(0, 100),
     brand: pick('brand').slice(0, 100),
@@ -335,6 +385,7 @@
     image: pick('image'),
     description: pick('description'),
     asin: (sources[0].extra || {}).asin || '',
+    supplier: sources[0].supplier || '',
     selection: clean(String(window.getSelection ? window.getSelection() : '')).slice(0, 500),
   };
   // Amazon sans référence fabricant : l'ASIN sert de référence

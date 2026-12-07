@@ -60,3 +60,6 @@ button.icon { padding: 2px 7px; font-size: 15px; }
 .success { font-size: 14px; color: var(--primary); }
 .picked { border-color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
 hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
+.update { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.update button { padding: 4px 10px; }
+.version { color: var(--muted); font-size: 12px; }

@@ -23,7 +23,7 @@ const calls = [];
 const browser = await chromium.launch();
 const ctx = await browser.newContext();
 await ctx.addInitScript((extracted) => {
-  const mem = {};
+  const mem = { update: { current: '1.1.0', latest: { version: '9.9.9', signed: true, url: 'https://github.com/x/releases/download/v9.9.9/a.xpi', page: 'https://github.com/x' } } };
   const area = {
     get: async (k) => (typeof k === 'string' ? (k in mem ? { [k]: mem[k] } : {}) : { ...mem }),
     set: async (o) => Object.assign(mem, o),
@@ -35,7 +35,7 @@ await ctx.addInitScript((extracted) => {
     tabs: { query: async () => [{ id: 7, url: extracted.url }] },
     scripting: { executeScript: async () => [{ result: extracted }] },
     action: { setBadgeText() {}, setBadgeBackgroundColor() {} },
-    runtime: { openOptionsPage() {} },
+    runtime: { openOptionsPage() {}, getManifest: () => ({ version: '1.1.0' }) },
   };
 }, page);
 await ctx.route('**/*', async (route) => {
@@ -73,6 +73,8 @@ await p.fill('#login [name=email]', 'awa@x.sn');
 await p.fill('#login [name=password]', 'secret');
 await p.click('#login button[type=submit]');
 await p.waitForSelector('#article:not([hidden])');
+assert.equal(await p.isVisible('#update'), true, 'bandeau de mise à jour');
+assert.match(await p.textContent('#updateText'), /Version 9\.9\.9 disponible\./);
 await p.waitForFunction(() => document.querySelector('#costHint').textContent.includes('F CFA'));
 
 assert.equal(await p.inputValue('[name=designation]'), 'Centrale LightSYS+ Risco');

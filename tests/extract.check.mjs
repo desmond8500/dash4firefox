@@ -45,6 +45,20 @@ const cases = [
       price: { amount: 39.9, currency: 'EUR' }, image: 'https://boutique.example.com/img/cable.webp',
     },
   },
+  {
+    url: 'https://www.alibaba.com/product-detail/Wireless-Smoke-Detector_1600123456789.html',
+    file: 'alibaba.html',
+    expect: {
+      site: 'alibaba', designation: 'Wireless Smoke Detector 433MHz Fire Alarm Sensor for Home Security', reference: 'SD-433W', brand: 'OEM',
+      price: { amount: 6.8, currency: 'USD', note: 'prix pour 2 - 99 pieces, commande min. 2 pieces' },
+      image: 'https://s.alicdn.com/@sc04/kf/H5f2og.jpg', supplier: 'Shenzhen Secu Technology Co., Ltd.',
+    },
+  },
+  {
+    url: 'https://shop.example.org/sirene',
+    file: 'range.html',
+    expect: { site: 'generic', designation: 'Sirène extérieure', price: { amount: 10, currency: 'USD' } },
+  },
 ];
 
 const browser = await chromium.launch();
@@ -57,7 +71,9 @@ for (const c of cases) {
   await page.goto(c.url);
   const got = await page.evaluate(extract);
   try {
-    for (const [k, v] of Object.entries(c.expect)) assert.deepEqual(k === 'price' ? { ...got.price } : got[k], v, `${c.file} › ${k}`);
+    // Pour le prix, seules les clés attendues sont comparées
+    const subset = (o, keys) => Object.fromEntries(keys.map((key) => [key, o?.[key]]));
+    for (const [k, v] of Object.entries(c.expect)) assert.deepEqual(k === 'price' ? subset(got.price, Object.keys(v)) : got[k], v, `${c.file} › ${k}`);
     console.log(`✓ ${c.file}`);
   } catch (e) {
     failed++;
