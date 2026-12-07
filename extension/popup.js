@@ -52,6 +52,8 @@ function siteLabel(page) {
   if (page.site === 'tevah') return 'Tevah';
   if (page.site === 'alibaba') return 'Alibaba';
   if (page.site === 'hikvision') return 'Hikvision';
+  if (page.site === 'orbita') return 'Orbita Digital';
+  if (page.site === 'lomultimedia') return 'LO Multimedia';
   const parts = page.host.replace(/^www\./, '').split('.');
   const name = parts.length > 1 ? parts[parts.length - 2] : parts[0];
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -200,8 +202,8 @@ async function loadArticleForm() {
     if (['EUR', 'USD', 'XOF'].includes(price.currency)) form.currency.value = price.currency;
     state.priceNote = price.currency && !['EUR', 'USD', 'XOF'].includes(price.currency)
       ? `Prix lu en ${price.currency} : convertissez-le en euro, en dollar ou en F CFA.`
-      : price.tax === 'HT' ? 'Prix hors taxes lu sur la page.'
-        : price.note ? `Prix ${price.note}.` : '';
+      : price.note ? `Prix ${price.note}.`
+        : price.tax === 'HT' ? 'Prix hors taxes lu sur la page.' : '';
   } else {
     state.priceNote = !showCost || !page ? ''
       : page.manufacturer ? 'Site du fabricant : pas de prix, saisissez celui de votre fournisseur.'

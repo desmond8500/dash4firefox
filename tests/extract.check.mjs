@@ -66,6 +66,23 @@ const cases = [
     },
   },
   {
+    url: 'https://www.orbitadigital.com/fr/controle-d-acces/serrures/serrures-magnetiques/87878-cdvi-kcz3000-kit-de-montage-en-surface-pour-serrure-shearlock-cz3000.html',
+    file: 'orbita.html',
+    expect: {
+      site: 'orbita', designation: 'Cdvi KCZ3000 Kit de montage en surface pour serrure Shearlock CZ3000', reference: 'KCZ3000', brand: 'Cdvi',
+      price: { amount: 166.84, currency: 'EUR', tax: 'HT' }, supplier: 'Orbita Digital',
+      image: 'https://www.orbitadigital.com/418337-product_main_2x/cdvi-kcz3000-kit-de-montage-en-surface-pour-serrure-shearlock-cz3000.jpg',
+    },
+  },
+  {
+    url: 'https://www.lomultimedia.com/produit/fer-a-repasser-a-vapeur-lightwave-lw-sir-311',
+    file: 'lomultimedia.html',
+    expect: {
+      site: 'lomultimedia', designation: 'Fer à repasser à vapeur Lightwave LW-SIR-311', reference: 'LW-SIR-311', brand: 'Light Wave',
+      price: { amount: 20000, currency: 'XOF' }, supplier: 'LO Multimedia', image: 'https://cdn.lomultimedia.com/products/lw-sir-311-1.webp',
+    },
+  },
+  {
     url: 'https://shop.example.org/sirene',
     file: 'range.html',
     expect: { site: 'generic', designation: 'Sirène extérieure', price: { amount: 10, currency: 'USD' } },

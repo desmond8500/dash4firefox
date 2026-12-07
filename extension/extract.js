@@ -42,6 +42,8 @@
   function parseAmount(raw) {
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+    // Valeur « machine » (balises meta, JSON-LD) : « 166.842 » est un nombre décimal, pas 166 842
+    if (/^\d+\.\d+$/.test(String(raw).trim())) { const n = parseFloat(raw); return n > 0 ? Math.round(n * 100) / 100 : null; }
     let s = clean(raw).replace(/[^\d.,'\s]/g, ' ').trim();
     // Premier nombre seulement : « 10.00 - 15.00 » (fourchette) → 10.00 ; les milliers sont groupés par 3 chiffres
     const m = s.match(/\d{1,3}(?:[\s'.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d+)?/);
@@ -130,12 +132,16 @@
   }
   function fromMeta() {
     const amount = first(meta('product:price:amount'), meta('og:price:amount'), meta('product:sale_price:amount'));
+    const pretax = meta('product:pretax_price:amount'); // PrestaShop : prix hors taxes
+    const currency = first(meta('product:pretax_price:currency'), meta('product:price:currency'), meta('og:price:currency')).toUpperCase();
     return {
       designation: first(meta('og:title'), meta('twitter:title')),
       reference: first(meta('product:retailer_item_id'), meta('product:mfr_part_no')),
       barcode: first(meta('product:ean'), meta('product:gtin')),
       brand: meta('product:brand') || meta('og:brand'),
-      price: amount ? { amount: parseAmount(amount), currency: first(meta('product:price:currency'), meta('og:price:currency')).toUpperCase() } : null,
+      price: pretax && parseAmount(pretax)
+        ? { amount: parseAmount(pretax), currency, tax: 'HT', note: amount && amount !== pretax ? `HT (TTC affiché ${String(parseAmount(amount)).replace('.', ',')})` : '' }
+        : amount ? { amount: parseAmount(amount), currency } : null,
       image: absUrl(first(meta('og:image:secure_url'), meta('og:image'), meta('twitter:image'))),
       description: first(meta('og:description'), meta('description')).slice(0, 2000),
     };
@@ -158,7 +164,7 @@
       const t = text(li);
       if (t.length > 120) continue;
       const m = t.match(/^([^:：]{2,45})\s*[:：]\s*(.{1,80})$/);
-      if (m) pairs.push([m[1], m[2]]);
+      if (m && !/[:：]/.test(m[2])) pairs.push([m[1], m[2]]); // « Marque: Cdvi SKU: X » (bloc parent) ignoré
     }
     return pairs.map(([k, v]) => [k.replace(/[‎‏‎:：]/g, '').trim(), v.replace(/^[‎‏‎:：\s]+/, '').trim()]);
   }
@@ -373,6 +379,58 @@
     };
   }
 
+  // --- Orbita Digital (PrestaShop, Espagne : prix TTC affiché, HT dans les métadonnées) ----------------
+  function orbita() {
+    const pairs = labelPairs($('main') || document.body);
+    const pretax = meta('product:pretax_price:amount');
+    const ttc = meta('product:price:amount');
+    const img = $('img[src*="product_main"], img[data-src*="product_main"], .product-cover img, [class*="product-images" i] img');
+    const src = img ? (img.getAttribute('data-src') || img.getAttribute('src') || '') : '';
+    return {
+      designation: text($('main h1, h1')),
+      reference: findLabeled(pairs, REF_LABELS, CODE_RE),
+      barcode: findLabeled(pairs, BARCODE_LABELS, /^\d{8,14}$/),
+      brand: findLabeled(pairs, BRAND_LABELS),
+      price: pretax && parseAmount(pretax)
+        ? { amount: Math.round(parseAmount(pretax) * 100) / 100, currency: 'EUR', tax: 'HT', note: ttc ? `HT, soit ${String(parseAmount(ttc)).replace('.', ',')} € TTC avec la TVA espagnole` : 'HT' }
+        : null,
+      image: absUrl(src.replace(/-product_main\//, '-product_main_2x/')),
+      description: text($('[id*="description" i] p, .product-description p, [class*="product-description-short" i]')).slice(0, 2000),
+      supplier: 'Orbita Digital',
+    };
+  }
+
+  // --- LO Multimedia (Dakar, prix en F CFA, site en JavaScript) -------------------------------------
+  function lomultimedia() {
+    const h1 = $('main h1') || $('h1');
+    const title = text(h1);
+    // Bloc produit : le plus proche ancêtre du titre qui contient le prix (les « produits similaires » ont aussi des prix)
+    let box = h1;
+    for (let i = 0; box && i < 5 && !PRICE_RE.test(text(box)); i++) box = box.parentElement;
+    box = box || document.body;
+    const m = text(box).match(PRICE_RE);
+    const price = m ? priceFrom(m[0], 'XOF') : null;
+    if (price) price.currency = 'XOF';
+    // Marque : courte ligne du bloc dont le texte (sans espaces) figure dans le titre (« Light Wave » ↔ « Lightwave »)
+    const squash = (t) => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+    const brand = $$('*', box).map((el) => (el.children.length ? '' : text(el)))
+      .find((t) => t && t.length <= 30 && t !== title && !PRICE_RE.test(t) && !/stock|avis|partager/i.test(t) && squash(t).length >= 2 && squash(title).includes(squash(t))) || '';
+    // Référence : code du titre (« LW-SIR-311 », « 981-000480 »)
+    const codes = title.match(/\b[A-Z0-9]+(?:[-/][A-Z0-9]+)+\b/g) || [];
+    const reference = codes.filter((c) => /\d/.test(c) && /[-/]/.test(c)).pop() || '';
+    const img = title && $$('main img').find((i) => clean(i.getAttribute('alt')) === title);
+    return {
+      designation: title,
+      reference,
+      barcode: '',
+      brand,
+      price,
+      image: img ? absUrl(img.getAttribute('src')) : '',
+      description: text($('[role="tabpanel"]')).slice(0, 2000),
+      supplier: 'LO Multimedia',
+    };
+  }
+
   // --- Générique --------------------------------------------------------------------------------
   function generic() {
     const main = $('main') || $('[role="main"]') || document.body;
@@ -395,8 +453,10 @@
   const site = /(^|\.)amazon\.[a-z.]+$/i.test(host) ? 'amazon'
     : /(^|\.)tevah\.[a-z.]+$/i.test(host) ? 'tevah'
       : /(^|\.)alibaba\.com$/i.test(host) ? 'alibaba'
-        : /(^|\.)hikvision\.com$/i.test(host) ? 'hikvision' : 'generic';
-  const SITES = { amazon, tevah, alibaba, hikvision };
+        : /(^|\.)hikvision\.com$/i.test(host) ? 'hikvision'
+          : /(^|\.)orbitadigital\.[a-z.]+$/i.test(host) ? 'orbita'
+            : /(^|\.)lomultimedia\.com$/i.test(host) ? 'lomultimedia' : 'generic';
+  const SITES = { amazon, tevah, alibaba, hikvision, orbita, lomultimedia };
   const sources = [];
   try { sources.push(SITES[site] ? SITES[site]() : {}); } catch (e) { sources.push({}); }
   for (const fn of [fromJsonLd, fromMicrodata, fromMeta]) {

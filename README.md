@@ -1,6 +1,6 @@
 # Dash4 — Articles (extension Firefox)
 
-Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (tous les pays), **Alibaba**, **Hikvision** (site du fabricant, toutes langues : `/fr/`, `/en/`…), **Tevah** et tout site qui décrit ses produits en données structurées (JSON-LD, microdonnées, balises meta).
+Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (tous les pays), **Alibaba**, **Hikvision** (site du fabricant, toutes langues : `/fr/`, `/en/`…), **Orbita Digital**, **LO Multimedia**, **Tevah** et tout site qui décrit ses produits en données structurées (JSON-LD, microdonnées, balises meta).
 
 ## Ce qui est repris de la page
 
@@ -16,6 +16,12 @@ Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (
 | Description | points clés | attributs clés | description courte | description |
 
 **Hikvision** (site du fabricant, sans prix) : désignation = description du produit + modèle (« Caméra réseau dôme fixe AcuSense 4 MP DS-2CD2143G2-I »), référence = modèle (repris de l'adresse au besoin), marque Hikvision, caractéristiques clés en description, image, **fiche technique PDF ajoutée aux liens** ; catégorie proposée d'après la gamme (enregistreur, centrale → Centrale ; câble ; support, alimentation → Accessoires ; sinon Organe) ; fournisseur et prix laissés à saisir.
+
+**Orbita Digital** (orbitadigital.com) : désignation, SKU comme référence, marque, **prix HT** (le site affiche le TTC avec la TVA espagnole ; le HT est lu dans la page et le TTC rappelé), image en grande taille, fournisseur « Orbita Digital ».
+
+**LO Multimedia** (lomultimedia.com, Dakar) : désignation, référence tirée du titre (« LW-SIR-311 »), marque, **prix en F CFA** (devient directement le coût), image, description, fournisseur « LO Multimedia ».
+
+Tout autre site PrestaShop (comme Orbita Digital) donne aussi son prix HT quand il le publie dans la page.
 
 Tout se corrige avant l'envoi. Pour un champ mal lu : sélectionner le bon texte sur la page, **clic droit › Dash4 : utiliser comme… › Référence** (ou autre) puis rouvrir l'extension (le champ choisi est souligné).
 
@@ -76,6 +82,7 @@ Les sélecteurs de Tevah sont écrits pour une boutique PrestaShop/WooCommerce c
 
 ## Versions
 
+- **1.3.0** — Orbita Digital (prix HT) et LO Multimedia (prix en F CFA) ; prix HT des boutiques PrestaShop ; lecture « Marque : … » plus fiable.
 - **1.2.0** — Hikvision (hikvision.com, toutes langues) : modèle, description, caractéristiques, image, fiche technique PDF en lien, catégorie proposée.
 - **1.1.0** — Alibaba (vendeur comme fournisseur, prix par paliers, attributs clés) ; prix en fourchette « 10 - 15 $ » lus correctement ; mises à jour automatiques (vérification toutes les 6 h, « ↑ » sur l'icône, bandeau dans la popup, recherche manuelle dans les options).
 - **1.0.1** — Première version signée par Mozilla (même contenu que 1.0.0 ; Firefox 128 minimum).
