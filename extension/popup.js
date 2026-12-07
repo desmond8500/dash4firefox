@@ -51,6 +51,7 @@ function siteLabel(page) {
   if (page.site === 'amazon') return 'Amazon';
   if (page.site === 'tevah') return 'Tevah';
   if (page.site === 'alibaba') return 'Alibaba';
+  if (page.site === 'hikvision') return 'Hikvision';
   const parts = page.host.replace(/^www\./, '').split('.');
   const name = parts.length > 1 ? parts[parts.length - 2] : parts[0];
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -178,7 +179,8 @@ async function loadArticleForm() {
   set('barcode', (picks.barcode || v.barcode || '').replace(/\s/g, ''), picks.barcode);
   set('brand', picks.brand || v.brand, picks.brand);
   set('description', picks.description || v.description, picks.description);
-  form.category.value = settings.lastCategory || 'device';
+  // Catégorie proposée par la page (gamme Hikvision : enregistreur → centrale…), sinon la dernière choisie
+  form.category.value = v.category || settings.lastCategory || 'device';
 
   // Fournisseur : celui du site s'il existe, sinon son nom (créé à l'enregistrement)
   // (Alibaba : le vendeur de la fiche est le fournisseur)
@@ -186,7 +188,8 @@ async function loadArticleForm() {
   const supplier = page?.supplier || '';
   const existingProvider = (supplier && findByName(state.providers, supplier))
     || (!supplier && label && state.providers.find((p) => norm(p.name).includes(norm(label))));
-  form.provider.value = existingProvider ? existingProvider.name : supplier || label;
+  // Site d'un fabricant (Hikvision) : ce n'est pas un fournisseur, le champ reste à remplir
+  form.provider.value = page?.manufacturer ? '' : existingProvider ? existingProvider.name : supplier || label;
 
   // Prix
   let price = v.price && v.price.amount ? { ...v.price } : null;
@@ -200,7 +203,9 @@ async function loadArticleForm() {
       : price.tax === 'HT' ? 'Prix hors taxes lu sur la page.'
         : price.note ? `Prix ${price.note}.` : '';
   } else {
-    state.priceNote = showCost && page ? 'Aucun prix trouvé sur la page.' : '';
+    state.priceNote = !showCost || !page ? ''
+      : page.manufacturer ? 'Site du fabricant : pas de prix, saisissez celui de votre fournisseur.'
+        : 'Aucun prix trouvé sur la page.';
   }
   updateCostHint();
 
@@ -216,6 +221,10 @@ async function loadArticleForm() {
       state.imageNeedsPermission = false;
     }
   }
+
+  // Fiche technique (PDF) proposée en lien
+  $('datasheetBox').hidden = !v.datasheet;
+  form.withDatasheet.checked = !!v.datasheet;
 
   updateHints();
   checkDuplicates();
@@ -388,6 +397,13 @@ async function createArticle(permission, wantImage) {
         await api(`articles/${article.id}/links`, { method: 'POST', body: { label: `${siteLabel(page)} — ${body.reference || 'fiche produit'}`.slice(0, 255), url: page.url.slice(0, 2048) } });
         notes.push('Lien de la page ajouté.');
       } catch (err) { notes.push(`Lien non ajouté : ${err.message}`); }
+    }
+
+    if (form.withDatasheet.checked && page?.datasheet) {
+      try {
+        await api(`articles/${article.id}/links`, { method: 'POST', body: { label: `Fiche technique ${siteLabel(page)} — ${body.reference || ''}`.trim().slice(0, 255), url: page.datasheet.slice(0, 2048) } });
+        notes.push('Fiche technique ajoutée aux liens.');
+      } catch (err) { notes.push(`Fiche technique non ajoutée : ${err.message}`); }
     }
 
     const store = browser.storage.session || browser.storage.local;

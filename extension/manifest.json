@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Dash4 — Articles",
   "short_name": "Dash4",
-  "version": "1.1.0",
-  "description": "Crée un article du stock Dash4 depuis une fiche produit (Amazon, Alibaba, Tevah…) : désignation, référence, marque, prix et image repris de la page.",
+  "version": "1.2.0",
+  "description": "Crée un article du stock Dash4 depuis une fiche produit (Amazon, Alibaba, Hikvision, Tevah…) : désignation, référence, marque, prix et image repris de la page.",
   "author": "Dash4",
   "homepage_url": "https://github.com/desmond8500/dash4firefox",
   "icons": {
@@ -37,6 +37,7 @@
     "*://*.ssl-images-amazon.com/*",
     "*://*.tevah.fr/*",
     "*://*.alicdn.com/*",
+    "*://*.hikvision.com/*",
     "https://api.github.com/*"
   ],
   "optional_host_permissions": [

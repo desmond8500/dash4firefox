@@ -55,6 +55,17 @@ const cases = [
     },
   },
   {
+    url: 'https://www.hikvision.com/fr/products/IP-Products/Network-Cameras/Pro-Series-EasyIP-/ds-2cd2143g2-i/',
+    file: 'hikvision.html',
+    expect: {
+      site: 'hikvision', designation: 'Caméra réseau dôme fixe AcuSense 4 MP DS-2CD2143G2-I', reference: 'DS-2CD2143G2-I', brand: 'Hikvision',
+      price: null, category: 'device', manufacturer: true,
+      image: 'https://www.hikvision.com/content/dam/hikvision/products/DS-2CD2143G2-I.png',
+      datasheet: 'https://www.hikvision.com/content/dam/hikvision/products/S000000001/Datasheet/UD24356B_Baseline_DS-2CD2143G2-I_Datasheet_V5.7.0_20230101.pdf',
+      description: "Image haute qualité avec une résolution de 4 MP\nVision nocturne jusqu'à 30 m\nClassification humain / véhicule par apprentissage profond",
+    },
+  },
+  {
     url: 'https://shop.example.org/sirene',
     file: 'range.html',
     expect: { site: 'generic', designation: 'Sirène extérieure', price: { amount: 10, currency: 'USD' } },
@@ -73,7 +84,7 @@ for (const c of cases) {
   try {
     // Pour le prix, seules les clés attendues sont comparées
     const subset = (o, keys) => Object.fromEntries(keys.map((key) => [key, o?.[key]]));
-    for (const [k, v] of Object.entries(c.expect)) assert.deepEqual(k === 'price' ? subset(got.price, Object.keys(v)) : got[k], v, `${c.file} › ${k}`);
+    for (const [k, v] of Object.entries(c.expect)) assert.deepEqual(k === 'price' && v ? subset(got.price, Object.keys(v)) : got[k], v, `${c.file} › ${k}`);
     console.log(`✓ ${c.file}`);
   } catch (e) {
     failed++;

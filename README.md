@@ -1,6 +1,6 @@
 # Dash4 — Articles (extension Firefox)
 
-Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (tous les pays), **Alibaba**, **Tevah** et tout site qui décrit ses produits en données structurées (JSON-LD, microdonnées, balises meta).
+Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (tous les pays), **Alibaba**, **Hikvision** (site du fabricant, toutes langues : `/fr/`, `/en/`…), **Tevah** et tout site qui décrit ses produits en données structurées (JSON-LD, microdonnées, balises meta).
 
 ## Ce qui est repris de la page
 
@@ -14,6 +14,8 @@ Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (
 | Prix d'achat | prix affiché, devise selon le pays (€, $) | prix du **premier palier** de quantité (US$), palier et commande minimum rappelés | **prix HT** de préférence au TTC | offre JSON-LD, prix HT, prix affiché |
 | Image | image principale en grande taille | image principale en taille d'origine | image de couverture | image du produit |
 | Description | points clés | attributs clés | description courte | description |
+
+**Hikvision** (site du fabricant, sans prix) : désignation = description du produit + modèle (« Caméra réseau dôme fixe AcuSense 4 MP DS-2CD2143G2-I »), référence = modèle (repris de l'adresse au besoin), marque Hikvision, caractéristiques clés en description, image, **fiche technique PDF ajoutée aux liens** ; catégorie proposée d'après la gamme (enregistreur, centrale → Centrale ; câble ; support, alimentation → Accessoires ; sinon Organe) ; fournisseur et prix laissés à saisir.
 
 Tout se corrige avant l'envoi. Pour un champ mal lu : sélectionner le bon texte sur la page, **clic droit › Dash4 : utiliser comme… › Référence** (ou autre) puis rouvrir l'extension (le champ choisi est souligné).
 
@@ -74,6 +76,7 @@ Les sélecteurs de Tevah sont écrits pour une boutique PrestaShop/WooCommerce c
 
 ## Versions
 
+- **1.2.0** — Hikvision (hikvision.com, toutes langues) : modèle, description, caractéristiques, image, fiche technique PDF en lien, catégorie proposée.
 - **1.1.0** — Alibaba (vendeur comme fournisseur, prix par paliers, attributs clés) ; prix en fourchette « 10 - 15 $ » lus correctement ; mises à jour automatiques (vérification toutes les 6 h, « ↑ » sur l'icône, bandeau dans la popup, recherche manuelle dans les options).
 - **1.0.1** — Première version signée par Mozilla (même contenu que 1.0.0 ; Firefox 128 minimum).
 - **1.0.0** — Première version : Amazon, Tevah et sites à données structurées ; connexion, doublons, marque et fournisseur créés à la volée, prix en devise, image, lien, sélection au clic droit.

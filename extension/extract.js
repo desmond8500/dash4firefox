@@ -335,6 +335,44 @@
     };
   }
 
+  // --- Hikvision (site du fabricant, toutes langues : /fr/, /en/…) : pas de prix -------------------------
+  function hikvision() {
+    // Le modèle est aussi le dernier segment de l'adresse : …/ds-2cd2143g2-i/
+    const slug = (location.pathname.match(/\/([a-z0-9]+(?:-[a-z0-9]+)+)\/?$/i) || [])[1] || '';
+    const modelFromUrl = /^(ds|ids|ax|av|ae|ptz)-/i.test(slug) ? slug.toUpperCase() : '';
+    const titleEl = $('[class*="prod-title" i], [class*="product-title" i], [class*="product-name" i] h1, h1');
+    const title = text(titleEl);
+    const modelRe = /\b((?:I?DS|AX|AE|AV)-[A-Z0-9][A-Z0-9\-/()]{3,40})\b/i;
+    const model = (title.match(modelRe) || [])[1] || modelFromUrl
+      || (text($('[class*="model" i]')).match(modelRe) || [])[1] || '';
+    // Sous-titre : « Caméra réseau dôme fixe AcuSense 4 MP »
+    const subtitle = text($('[class*="sub-title" i], [class*="subtitle" i], [class*="prod-desc" i], [class*="product-desc" i], h1 + p, h1 + h2, h1 + div'));
+    const designation = subtitle && subtitle.length < 150 && !subtitle.includes(model)
+      ? `${subtitle} ${model}`.trim()
+      : title;
+    const features = $$('[class*="feature" i] li, [class*="highlight" i] li, [class*="key-point" i] li, [class*="prod-intro" i] li')
+      .map(text).filter((t) => t && t.length < 200);
+    // Fiche technique (PDF)
+    const datasheet = $$('a[href]').find((a) => /datasheet|fiche\s*technique|data\s*sheet|spec(ification)?s?\s*sheet/i.test(text(a) + ' ' + a.getAttribute('href'))
+      && /\.pdf(\?|$)|download/i.test(a.getAttribute('href')));
+    const imgEl = $('[class*="product-image" i] img, [class*="prod-img" i] img, [class*="swiper" i] img, [class*="gallery" i] img, [class*="banner" i] img');
+    // Catégorie Dash4 proposée d'après la gamme
+    const path = location.pathname + ' ' + title;
+    const category = /nvr|dvr|recorder|enregistreur|control-?panel|centrale|hub|ax-?pro.*hub|video-intercom.*(master|indoor-station)/i.test(path) ? 'central'
+      : /cable|câble/i.test(path) ? 'cable'
+        : /accessor|bracket|support|mount|power-?supply|alimentation/i.test(path) ? 'accessory' : 'device';
+    return {
+      designation,
+      reference: model,
+      barcode: '',
+      brand: 'Hikvision',
+      price: null,
+      image: imgEl ? absUrl(imgEl.getAttribute('data-src') || imgEl.getAttribute('src')) : '',
+      description: Array.from(new Set(features)).slice(0, 12).join('\n'),
+      extra: { datasheet: datasheet ? absUrl(datasheet.getAttribute('href')) : '', category, manufacturer: true },
+    };
+  }
+
   // --- Générique --------------------------------------------------------------------------------
   function generic() {
     const main = $('main') || $('[role="main"]') || document.body;
@@ -356,8 +394,9 @@
   const host = location.hostname;
   const site = /(^|\.)amazon\.[a-z.]+$/i.test(host) ? 'amazon'
     : /(^|\.)tevah\.[a-z.]+$/i.test(host) ? 'tevah'
-      : /(^|\.)alibaba\.com$/i.test(host) ? 'alibaba' : 'generic';
-  const SITES = { amazon, tevah, alibaba };
+      : /(^|\.)alibaba\.com$/i.test(host) ? 'alibaba'
+        : /(^|\.)hikvision\.com$/i.test(host) ? 'hikvision' : 'generic';
+  const SITES = { amazon, tevah, alibaba, hikvision };
   const sources = [];
   try { sources.push(SITES[site] ? SITES[site]() : {}); } catch (e) { sources.push({}); }
   for (const fn of [fromJsonLd, fromMicrodata, fromMeta]) {
@@ -377,7 +416,7 @@
     url: location.href.split('#')[0],
     origin: location.origin,
     host,
-    designation: pick('designation').replace(/\s*[|–-]\s*(Amazon\.[a-z.]+|Tevah[^|–-]*|Alibaba\.com)$/i, '').slice(0, 255),
+    designation: pick('designation').replace(/\s*[|–-]\s*(Amazon\.[a-z.]+|Tevah[^|–-]*|Alibaba\.com|Hikvision[^|–-]*)$/i, '').slice(0, 255),
     reference: pick('reference').slice(0, 100),
     barcode: pick('barcode').replace(/\D/g, '').slice(0, 100),
     brand: pick('brand').slice(0, 100),
@@ -386,6 +425,9 @@
     description: pick('description'),
     asin: (sources[0].extra || {}).asin || '',
     supplier: sources[0].supplier || '',
+    datasheet: (sources[0].extra || {}).datasheet || '',
+    category: (sources[0].extra || {}).category || '',
+    manufacturer: !!(sources[0].extra || {}).manufacturer,
     selection: clean(String(window.getSelection ? window.getSelection() : '')).slice(0, 500),
   };
   // Amazon sans référence fabricant : l'ASIN sert de référence
