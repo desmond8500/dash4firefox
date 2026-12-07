@@ -1,7 +1,12 @@
 {
   "addons": {
     "dash4-articles@yonkou.info": {
-      "updates": []
+      "updates": [
+        {
+          "version": "1.2.0",
+          "update_link": "https://github.com/desmond8500/dash4firefox/releases/download/v1.2.0/dash4-articles-1.2.0.xpi"
+        }
+      ]
     }
   }
 }
