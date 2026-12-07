@@ -25,6 +25,7 @@ if (!res.ok) throw new Error(`AMO ${res.status} : ${await res.text()}`);
 const found = (await res.json()).results.find((v) => v.version === version);
 if (!found) { output('none'); process.exit(0); }
 const file = found.file || {};
+console.log(`Mozilla : fichier ${file.status || '?'}, canal ${found.channel || '?'}, créé ${file.created || found.created || '?'}${found.is_disabled ? ', désactivée' : ''}`);
 if (file.status === 'public' && file.url) {
   const dl = await get(file.url);
   if (!dl.ok) throw new Error(`Téléchargement ${dl.status}`);
