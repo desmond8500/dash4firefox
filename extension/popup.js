@@ -1,4 +1,5 @@
-/* Popup : connexion, lecture de la page, saisie et création de l'article dans Dash4. */
+/* Popup : connexion, lecture de la page, saisie et création de l'article dans Dash4,
+   ou mise à jour d'un article existant (champs cochés, offre du fournisseur, image, liens). */
 const $ = (id) => document.getElementById(id);
 const loginForm = $('login');
 const form = $('article');
@@ -14,6 +15,8 @@ const state = {
   importCosts: null,
   clientUuid: crypto.randomUUID(),
   imageNeedsPermission: false,
+  target: null, // article existant à mettre à jour : { article, offers, links }
+  checks: {}, // cases cochées ou décochées à la main dans la liste des changements
 };
 
 function show(section) {
@@ -74,13 +77,15 @@ async function init() {
     return;
   }
   renderWho();
-  if (!can(state.auth, 'stock.create')) {
+  if (!canCreate() && !canUpdate()) {
     show(null);
-    message("Votre compte n'a pas le droit de créer des articles du stock.");
+    message("Votre compte n'a pas le droit de créer ni de modifier des articles du stock.");
     return;
   }
   await loadArticleForm();
 }
+const canCreate = () => can(state.auth, 'stock.create');
+const canUpdate = () => can(state.auth, 'stock.update');
 
 // --- Mise à jour disponible -----------------------------------------------------------------------
 async function renderUpdate() {
@@ -119,9 +124,9 @@ loginForm.addEventListener('submit', async (e) => {
     state.auth = await login(loginForm.email.value.trim(), loginForm.password.value);
     loginForm.password.value = '';
     renderWho();
-    if (!can(state.auth, 'stock.create')) {
+    if (!canCreate() && !canUpdate()) {
       show(null);
-      message("Votre compte n'a pas le droit de créer des articles du stock.");
+      message("Votre compte n'a pas le droit de créer ni de modifier des articles du stock.");
       return;
     }
     await loadArticleForm();
@@ -156,6 +161,10 @@ async function loadArticleForm() {
   setErrors();
   form.reset();
   state.clientUuid = crypto.randomUUID();
+  leaveTarget();
+  $('findBox').hidden = !canUpdate();
+  $('findBox').open = !canCreate();
+  $('findResults').replaceChildren();
   const showCost = can(state.auth, 'costs.view');
   $('costBox').hidden = !showCost;
 
@@ -273,6 +282,7 @@ form.price.addEventListener('input', updateCostHint);
 form.currency.addEventListener('change', updateCostHint);
 
 async function checkDuplicates() {
+  if (state.target) return;
   const terms = [form.reference.value.trim(), form.barcode.value.trim()].filter((t) => t.length >= 3);
   const box = $('duplicates');
   box.hidden = true;
@@ -292,7 +302,8 @@ async function checkDuplicates() {
   for (const a of found.values()) {
     const li = document.createElement('li');
     const link = Object.assign(document.createElement('a'), { href: `${webUrl}/stock/articles/${a.id}`, target: '_blank', rel: 'noopener', textContent: a.designation });
-    li.append(link, ` — réf. ${a.reference || '—'}, stock ${a.quantity ?? 0}${a.is_active === false ? ' (désactivé)' : ''}`);
+    li.append(link, ` — réf. ${a.reference || '—'}, stock ${a.quantity ?? 0}${a.is_active === false ? ' (désactivé)' : ''} `);
+    if (canUpdate()) li.append(updateButton(a.id, 'small-button'));
     list.append(li);
   }
   box.replaceChildren(Object.assign(document.createElement('strong'), { textContent: 'Déjà dans le stock :' }), list);
@@ -300,6 +311,150 @@ async function checkDuplicates() {
 }
 form.reference.addEventListener('change', checkDuplicates);
 form.barcode.addEventListener('change', checkDuplicates);
+
+// --- Mise à jour d'un article existant ------------------------------------------------------------
+function updateButton(id, className = '') {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Mettre à jour', className });
+  b.addEventListener('click', () => selectTarget(id));
+  return b;
+}
+
+let findTimer = null;
+$('findInput').addEventListener('input', () => {
+  clearTimeout(findTimer);
+  findTimer = setTimeout(findArticles, 300);
+});
+async function findArticles() {
+  const term = $('findInput').value.trim();
+  const box = $('findResults');
+  if (term.length < 2) { box.replaceChildren(); return; }
+  try {
+    const r = await api(`articles?active=all&per_page=8&search=${encodeURIComponent(term)}`);
+    if (term !== $('findInput').value.trim()) return; // réponse en retard
+    const items = (r.data || []).map((a) => {
+      const li = document.createElement('li');
+      const text = Object.assign(document.createElement('span'), { textContent: `${a.designation}${a.reference ? ` — ${a.reference}` : ''}` });
+      li.append(text, updateButton(a.id));
+      return li;
+    });
+    box.replaceChildren(...(items.length ? items : [Object.assign(document.createElement('li'), { className: 'hint', textContent: 'Aucun article.' })]));
+  } catch (err) {
+    box.replaceChildren(Object.assign(document.createElement('li'), { className: 'error', textContent: err.message }));
+  }
+}
+
+/** Article à mettre à jour : sa fiche, ses fournisseurs (offres) et ses liens. */
+async function selectTarget(id) {
+  setErrors();
+  try {
+    const [article, offers, links] = await Promise.all([
+      api(`articles/${id}`).then((r) => r.data),
+      api(`articles/${id}/providers`).then((r) => r.data || []).catch(() => []),
+      api(`articles/${id}/links`).then((r) => r.data || []).catch(() => []),
+    ]);
+    state.target = { article, offers, links };
+    state.checks = {};
+  } catch (err) {
+    setErrors({ form: `Article introuvable : ${err.message}` });
+    return;
+  }
+  const { webUrl } = await getSettings();
+  const a = state.target.article;
+  $('targetLink').textContent = a.designation;
+  $('targetLink').href = `${webUrl}/stock/articles/${a.id}`;
+  $('targetBox').hidden = false;
+  $('findBox').open = false;
+  $('duplicates').hidden = true;
+  $('title').textContent = 'Mettre à jour un article';
+  $('create').textContent = "Mettre à jour l'article";
+  $('create').disabled = false;
+  $('costLegend').textContent = 'Prix chez le fournisseur';
+  // Image : remplacée seulement si l'article n'en a pas (cochable)
+  $('imageLabel').textContent = a.image_url ? "Remplacer l'image" : "Ajouter l'image";
+  form.withImage.checked = !a.image_url;
+  // Liens déjà présents : pas de doublon proposé
+  const has = (url) => state.target.links.some((l) => l.url === url);
+  form.withLink.checked = !(state.page && has(state.page.url));
+  if (state.page?.datasheet) form.withDatasheet.checked = !has(state.page.datasheet);
+  renderChanges();
+  $('targetBox').scrollIntoView({ block: 'nearest' });
+}
+
+function leaveTarget() {
+  state.target = null;
+  state.checks = {};
+  $('targetBox').hidden = true;
+  $('offerBox').hidden = true;
+  $('title').textContent = 'Nouvel article Dash4';
+  $('create').textContent = "Créer l'article";
+  $('create').disabled = !canCreate();
+  $('costLegend').textContent = "Prix d'achat";
+  $('imageLabel').textContent = 'Image';
+  form.withImage.checked = true;
+  form.withLink.checked = true;
+}
+$('targetCancel').addEventListener('click', () => {
+  leaveTarget();
+  checkDuplicates();
+});
+
+const categoryLabel = (value) => form.category.querySelector(`option[value="${value}"]`)?.textContent || value || '';
+/** Champs comparés : [clé, libellé, valeur actuelle, valeur de la page (champ du formulaire)]. */
+function changeFields() {
+  const a = state.target.article;
+  const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+  return [
+    ['designation', 'Désignation', a.designation, clean(form.designation.value)],
+    ['reference', 'Référence', a.reference, form.reference.value.trim()],
+    ['barcode', 'Code-barres', a.barcode, form.barcode.value.trim()],
+    ['brand', 'Marque', a.brand?.name, form.brand.value.trim()],
+    ['category', 'Catégorie', categoryLabel(a.category?.value), categoryLabel(form.category.value), a.category?.value, form.category.value],
+    ['unit', 'Unité', a.unit, form.unit.value.trim()],
+    ['description', 'Description', a.description, form.description.value.trim()],
+  ];
+}
+const cut = (v, n = 70) => (String(v).length > n ? `${String(v).slice(0, n - 1)}…` : String(v));
+
+/** Liste des changements (champ par champ) et case de l'offre du fournisseur. */
+function renderChanges() {
+  if (!state.target) return;
+  const items = [];
+  for (const [key, label, current, next, rawCurrent, rawNext] of changeFields()) {
+    const same = norm(rawCurrent ?? current) === norm(rawNext ?? next);
+    if (!next || same) continue;
+    const checked = state.checks[key] ?? !current;
+    const input = Object.assign(document.createElement('input'), { type: 'checkbox', checked, name: `change_${key}` });
+    input.addEventListener('change', () => { state.checks[key] = input.checked; });
+    const text = document.createElement('span');
+    text.append(`${label} : `);
+    if (current) text.append(Object.assign(document.createElement('span'), { className: 'was', textContent: cut(current) }), ' → ');
+    else text.append(Object.assign(document.createElement('span'), { className: 'empty', textContent: '(vide)' }), ' → ');
+    text.append(cut(next));
+    const li = document.createElement('li');
+    li.append(Object.assign(document.createElement('label'), {}));
+    li.firstChild.append(input, text);
+    items.push(li);
+  }
+  $('changes').replaceChildren(...(items.length ? items : [Object.assign(document.createElement('li'), { className: 'hint', textContent: 'Les champs sont identiques à la fiche.' })]));
+  renderOffer();
+}
+
+/** Offre du fournisseur saisi : mise à jour (ou ajout) de sa référence, de son prix et du lien de la page. */
+function renderOffer() {
+  const name = form.provider.value.trim();
+  $('offerBox').hidden = !state.target || !name;
+  if (!state.target || !name) return;
+  const provider = findByName(state.providers, name);
+  const offer = provider && state.target.offers.find((o) => o.provider_id === provider.id);
+  const principal = provider && state.target.article.provider_id === provider.id;
+  const what = can(state.auth, 'costs.view') ? 'prix, référence et lien' : 'référence et lien';
+  $('offerLabel').textContent = offer
+    ? `Mettre à jour l'offre de ${provider.name} (${what})${principal ? ' — fournisseur principal : son prix devient le coût' : ''}`
+    : `Ajouter ${name} aux fournisseurs de l'article (${what})${state.target.article.provider_id ? '' : ' — il deviendra le fournisseur principal'}`;
+}
+for (const field of ['designation', 'reference', 'barcode', 'brand', 'unit', 'description']) form[field].addEventListener('input', renderChanges);
+form.category.addEventListener('change', renderChanges);
+form.provider.addEventListener('input', renderOffer);
 
 $('reload').addEventListener('click', () => loadArticleForm());
 $('settings').addEventListener('click', () => browser.runtime.openOptionsPage());
@@ -339,7 +494,8 @@ form.addEventListener('submit', (e) => {
   const permission = wantImage && state.imageNeedsPermission
     ? browser.permissions.request({ origins: [state.imageOrigin] }).catch(() => false)
     : Promise.resolve(true);
-  createArticle(permission, wantImage);
+  if (state.target) updateArticle(permission, wantImage);
+  else createArticle(permission, wantImage);
 });
 
 async function createArticle(permission, wantImage) {
@@ -375,49 +531,23 @@ async function createArticle(permission, wantImage) {
       description: form.description.value.trim() || null,
       brand_id: brand.id,
       provider_id: provider.id,
+      ...priceFields(),
     };
-    if (can(state.auth, 'costs.view')) {
-      const amount = parseAmount(form.price.value);
-      if (amount) {
-        if (form.currency.value === 'XOF') body.unit_cost = Math.round(amount);
-        else Object.assign(body, { foreign_price: amount, foreign_currency: form.currency.value });
-      }
-    }
 
     const article = (await api('articles', { method: 'POST', body })).data;
     browser.storage.local.set({ lastCategory: form.category.value });
 
-    if (wantImage) {
-      if (await permission) {
-        try { await uploadImage(article.id, $('image').src); notes.push('Image jointe.'); } catch (err) { notes.push(`Image non jointe : ${err.message}.`); }
-      } else {
-        notes.push("Image non jointe : accès au site de l'image refusé.");
-      }
-    }
-    if (form.withLink.checked && page && /^https?:/.test(page.url)) {
+    // Offre du fournisseur principal (créée avec l'article) : lien de la page et référence chez lui (ASIN pour Amazon)
+    if (provider.id && page && /^https?:/.test(page.url)) {
       try {
-        await api(`articles/${article.id}/links`, { method: 'POST', body: { label: `${siteLabel(page)} — ${body.reference || 'fiche produit'}`.slice(0, 255), url: page.url.slice(0, 2048) } });
-        notes.push('Lien de la page ajouté.');
-      } catch (err) { notes.push(`Lien non ajouté : ${err.message}`); }
+        const offer = ((await api(`articles/${article.id}/providers`)).data || []).find((o) => o.provider_id === provider.id);
+        const providerReference = (page.site === 'amazon' && page.asin) || null;
+        if (offer) await api(`article-providers/${offer.id}`, { method: 'PATCH', body: { url: page.url.slice(0, 2000), ...(providerReference ? { provider_reference: providerReference } : {}) } });
+      } catch { /* l'offre se complète depuis Dash4 */ }
     }
 
-    if (form.withDatasheet.checked && page?.datasheet) {
-      try {
-        await api(`articles/${article.id}/links`, { method: 'POST', body: { label: `Fiche technique ${siteLabel(page)} — ${body.reference || ''}`.trim().slice(0, 255), url: page.datasheet.slice(0, 2048) } });
-        notes.push('Fiche technique ajoutée aux liens.');
-      } catch (err) { notes.push(`Fiche technique non ajoutée : ${err.message}`); }
-    }
-
-    const store = browser.storage.session || browser.storage.local;
-    if (state.tab) {
-      store.remove(`picks:${state.tab.id}`);
-      browser.action.setBadgeText({ tabId: state.tab.id, text: '' });
-    }
-    const { webUrl } = await getSettings();
-    $('doneName').textContent = article.designation;
-    $('doneNotes').replaceChildren(...notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
-    $('open').href = `${webUrl}/stock/articles/${article.id}`;
-    show('done');
+    await attachExtras(article.id, permission, wantImage, body.reference, notes);
+    await finish(article, notes, 'Article créé');
   } catch (err) {
     if (err.status === 401) { show('login'); message(err.message); return; }
     setErrors(Object.keys(err.errors || {}).length ? err.errors : { form: err.message });
@@ -425,6 +555,119 @@ async function createArticle(permission, wantImage) {
     button.disabled = false;
     button.textContent = "Créer l'article";
   }
+}
+
+/** Prix saisi, pour l'API (F CFA → coût ; euro ou dollar → prix à l'étranger). */
+function priceFields() {
+  if (!can(state.auth, 'costs.view')) return {};
+  const amount = parseAmount(form.price.value);
+  if (!amount) return {};
+  return form.currency.value === 'XOF'
+    ? { unit_cost: Math.round(amount) }
+    : { foreign_price: amount, foreign_currency: form.currency.value };
+}
+
+async function updateArticle(permission, wantImage) {
+  setErrors();
+  const button = $('create');
+  button.disabled = true;
+  button.textContent = 'Mise à jour…';
+  const notes = [];
+  const { article, offers } = state.target;
+  try {
+    const page = state.page;
+    const selected = (key) => !!form.elements[`change_${key}`]?.checked;
+    const body = {};
+    for (const [key, , , next, , rawNext] of changeFields()) {
+      if (!selected(key)) continue;
+      if (key === 'brand') continue;
+      body[key] = key === 'designation' ? next.slice(0, 255) : (rawNext ?? next) || null;
+    }
+    if (selected('brand')) {
+      const brand = await resolveId('brands', form.brand.value, state.brands);
+      if (brand.error) notes.push(`Marque non créée : ${brand.error}`);
+      if (brand.created) notes.push(`Marque « ${form.brand.value.trim()} » créée.`);
+      if (brand.id) body.brand_id = brand.id;
+    }
+    if (Object.keys(body).length) {
+      await api(`articles/${article.id}`, { method: 'PATCH', body });
+      notes.push(`Fiche modifiée : ${Object.keys(body).map((k) => ({ brand_id: 'marque', designation: 'désignation', reference: 'référence', barcode: 'code-barres', category: 'catégorie', unit: 'unité', description: 'description' }[k] || k)).join(', ')}.`);
+    }
+
+    // Offre du fournisseur (référence chez lui, prix, lien de la page)
+    if (!$('offerBox').hidden && form.withOffer.checked) {
+      const provider = await resolveId('providers', form.provider.value, state.providers, page && /^https?:/.test(page.origin) ? { website: page.origin } : {});
+      if (provider.error) notes.push(`Fournisseur non créé : ${provider.error}`);
+      if (provider.created) notes.push(`Fournisseur « ${form.provider.value.trim()} » créé.`);
+      if (provider.id) {
+        const payload = {
+          provider_reference: ((page?.site === 'amazon' && page.asin) || form.reference.value.trim() || '').slice(0, 100) || null,
+          ...(page && /^https?:/.test(page.url) ? { url: page.url.slice(0, 2000) } : {}),
+          ...priceFields(),
+          is_active: true,
+        };
+        const offer = offers.find((o) => o.provider_id === provider.id);
+        try {
+          if (offer) await api(`article-providers/${offer.id}`, { method: 'PATCH', body: payload });
+          else await api(`articles/${article.id}/providers`, { method: 'POST', body: { ...payload, provider_id: provider.id } });
+          const name = form.provider.value.trim();
+          notes.push(offer ? `Offre de ${name} mise à jour.` : `${name} ajouté aux fournisseurs de l'article.`);
+          if ((article.provider_id ?? provider.id) === provider.id && (payload.unit_cost != null || payload.foreign_price != null)) notes.push("Fournisseur principal : son prix est le nouveau coût de l'article.");
+        } catch (err) {
+          notes.push(`Offre du fournisseur non enregistrée : ${err.message}`);
+        }
+      }
+    }
+
+    await attachExtras(article.id, permission, wantImage, form.reference.value.trim() || article.reference, notes);
+    if (!notes.length) notes.push('Rien à changer.');
+    finish(article, notes, 'Article mis à jour');
+  } catch (err) {
+    if (err.status === 401) { show('login'); message(err.message); return; }
+    setErrors(Object.keys(err.errors || {}).length ? err.errors : { form: err.message });
+  } finally {
+    button.disabled = false;
+    button.textContent = "Mettre à jour l'article";
+  }
+}
+
+/** Image, lien de la page et fiche technique (création et mise à jour). */
+async function attachExtras(articleId, permission, wantImage, reference, notes) {
+  const page = state.page;
+  if (wantImage) {
+    if (await permission) {
+      try { await uploadImage(articleId, $('image').src); notes.push('Image jointe.'); } catch (err) { notes.push(`Image non jointe : ${err.message}.`); }
+    } else {
+      notes.push("Image non jointe : accès au site de l'image refusé.");
+    }
+  }
+  if (form.withLink.checked && page && /^https?:/.test(page.url)) {
+    try {
+      await api(`articles/${articleId}/links`, { method: 'POST', body: { label: `${siteLabel(page)} — ${reference || 'fiche produit'}`.slice(0, 255), url: page.url.slice(0, 2048) } });
+      notes.push('Lien de la page ajouté.');
+    } catch (err) { notes.push(`Lien non ajouté : ${err.message}`); }
+  }
+  if (form.withDatasheet.checked && page?.datasheet) {
+    try {
+      await api(`articles/${articleId}/links`, { method: 'POST', body: { label: `Fiche technique ${siteLabel(page)} — ${reference || ''}`.trim().slice(0, 255), url: page.datasheet.slice(0, 2048) } });
+      notes.push('Fiche technique ajoutée aux liens.');
+    } catch (err) { notes.push(`Fiche technique non ajoutée : ${err.message}`); }
+  }
+}
+
+/** Écran de fin : notes, lien vers la fiche, sélections au clic droit oubliées. */
+async function finish(article, notes, title) {
+  const store = browser.storage.session || browser.storage.local;
+  if (state.tab) {
+    store.remove(`picks:${state.tab.id}`);
+    browser.action.setBadgeText({ tabId: state.tab.id, text: '' });
+  }
+  const { webUrl } = await getSettings();
+  $('doneTitle').textContent = title;
+  $('doneName').textContent = article.designation;
+  $('doneNotes').replaceChildren(...notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+  $('open').href = `${webUrl}/stock/articles/${article.id}`;
+  show('done');
 }
 
 init().catch((err) => message(err.message));

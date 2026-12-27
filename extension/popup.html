@@ -8,7 +8,7 @@
 <body>
   <header>
     <img src="icons/icon.svg" alt="" width="22" height="22">
-    <strong>Nouvel article Dash4</strong>
+    <strong id="title">Nouvel article Dash4</strong>
     <span id="who" class="hint"></span>
     <button id="settings" type="button" class="icon" title="Options">⚙</button>
   </header>
@@ -33,10 +33,25 @@
     <p id="source" class="hint"></p>
     <div id="duplicates" class="notice" hidden></div>
 
+    <!-- Mise à jour d'un article existant -->
+    <details id="findBox">
+      <summary>Mettre à jour un article existant…</summary>
+      <input id="findInput" type="search" placeholder="Désignation, référence ou code-barres" aria-label="Chercher un article du stock" autocomplete="off">
+      <ul id="findResults" class="results"></ul>
+    </details>
+    <div id="targetBox" class="notice target" hidden>
+      <div class="target-head">
+        <span>Mise à jour de <a id="targetLink" target="_blank" rel="noopener"></a></span>
+        <button type="button" id="targetCancel" class="link-button">Créer plutôt un nouvel article</button>
+      </div>
+      <p class="hint">Cochez ce qui doit changer ; les valeurs se corrigent dans les champs ci-dessous.</p>
+      <ul id="changes" class="changes"></ul>
+    </div>
+
     <div class="row">
       <div id="imageBox" class="image" hidden>
         <img id="image" alt="">
-        <label class="check"><input name="withImage" type="checkbox" checked> Image</label>
+        <label class="check"><input name="withImage" type="checkbox" checked> <span id="imageLabel">Image</span></label>
       </div>
       <label class="grow">Désignation *
         <textarea name="designation" rows="3" maxlength="255" required></textarea>
@@ -79,7 +94,7 @@
     </div>
 
     <fieldset id="costBox" hidden>
-      <legend>Prix d'achat</legend>
+      <legend id="costLegend">Prix d'achat</legend>
       <div class="grid">
         <label>Montant
           <input name="price" inputmode="decimal">
@@ -95,6 +110,7 @@
       </div>
       <p id="costHint" class="hint"></p>
     </fieldset>
+    <label class="check" id="offerBox" hidden><input name="withOffer" type="checkbox" checked> <span id="offerLabel">Mettre à jour l'offre du fournisseur</span></label>
 
     <details>
       <summary>Description</summary>
@@ -114,7 +130,7 @@
 
   <!-- Résultat -->
   <section id="done" hidden>
-    <p class="success">✓ Article créé : <strong id="doneName"></strong></p>
+    <p class="success">✓ <span id="doneTitle">Article créé</span> : <strong id="doneName"></strong></p>
     <ul id="doneNotes" class="hint"></ul>
     <div class="actions">
       <button type="button" id="again">Nouvel article</button>

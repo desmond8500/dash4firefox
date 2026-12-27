@@ -1,6 +1,6 @@
 # Dash4 — Articles (extension Firefox)
 
-Crée un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (tous les pays), **Alibaba**, **Hikvision** (site du fabricant, toutes langues : `/fr/`, `/en/`…), **Orbita Digital**, **LO Multimedia**, **Tevah** et tout site qui décrit ses produits en données structurées (JSON-LD, microdonnées, balises meta).
+Crée ou **met à jour** un article du stock Dash4 depuis la fiche produit affichée : **Amazon** (tous les pays), **Alibaba**, **Hikvision** (site du fabricant, toutes langues : `/fr/`, `/en/`…), **Orbita Digital**, **LO Multimedia**, **Tevah** et tout site qui décrit ses produits en données structurées (JSON-LD, microdonnées, balises meta).
 
 ## Ce qui est repris de la page
 
@@ -31,6 +31,19 @@ Tout se corrige avant l'envoi. Pour un champ mal lu : sélectionner le bon texte
 - envoie le prix en **euro ou dollar** comme prix à l'étranger : l'API calcule le coût en F CFA (taux, taxe et port des Paramètres, aperçu affiché dans la popup) ; un prix en F CFA devient directement le coût ;
 - joint l'image (JPEG, PNG ou WebP, 4 Mo max) et ajoute le lien de la page dans les liens de l'article ;
 - garde la dernière catégorie choisie.
+
+## Mettre à jour un article existant
+
+Quand l'article est déjà dans le stock (même référence ou même code-barres), la popup le signale avec un bouton **Mettre à jour**. Pour un autre article : **Mettre à jour un article existant…** › chercher par désignation, référence ou code-barres.
+
+En mode mise à jour :
+- la liste **Ce qui change** compare la fiche Dash4 à la page, champ par champ (désignation, référence, code-barres, marque, catégorie, unité, description). Seuls les champs **vides dans Dash4** sont cochés d'office ; les autres se cochent à la main. Les valeurs se corrigent dans les champs avant l'envoi ;
+- **offre du fournisseur** (fournisseur saisi) : son prix (avec `costs.view`), sa référence (ASIN sur Amazon, sinon la référence) et le lien de la page sont enregistrés dans les fournisseurs de l'article ; s'il n'y est pas encore, il y est ajouté. Si c'est le **fournisseur principal**, son prix devient le coût de l'article (règle de Dash4) ; sinon le coût ne change pas ;
+- l'image n'est cochée que si l'article n'en a pas (« Remplacer l'image » sinon) ; le lien de la page et la fiche technique ne sont proposés que s'ils ne sont pas déjà dans ses liens.
+
+Droits : `stock.update` pour mettre à jour (un compte qui n'a que ce droit ouvre directement la recherche).
+
+À la création, le lien de la page est aussi enregistré sur l'offre du fournisseur (référence ASIN pour Amazon). Un nouvel article reçoit le coefficient par défaut de Dash4 (1,2).
 
 Droits : il faut `stock.create` ; le bloc « Prix d'achat » n'apparaît qu'avec `costs.view` (sinon l'article est créé sans coût).
 
@@ -82,6 +95,7 @@ Les sélecteurs de Tevah sont écrits pour une boutique PrestaShop/WooCommerce c
 
 ## Versions
 
+- **1.4.0** — Mise à jour d'un article existant depuis la page : champs cochés un par un, offre du fournisseur (prix, référence, lien), image et liens sans doublon ; recherche d'un article ; lien de la page enregistré sur l'offre du fournisseur à la création.
 - **1.3.0** — Orbita Digital (prix HT) et LO Multimedia (prix en F CFA) ; prix HT des boutiques PrestaShop ; lecture « Marque : … » plus fiable.
 - **1.2.0** — Hikvision (hikvision.com, toutes langues) : modèle, description, caractéristiques, image, fiche technique PDF en lien, catégorie proposée.
 - **1.1.0** — Alibaba (vendeur comme fournisseur, prix par paliers, attributs clés) ; prix en fourchette « 10 - 15 $ » lus correctement ; mises à jour automatiques (vérification toutes les 6 h, « ↑ » sur l'icône, bandeau dans la popup, recherche manuelle dans les options).

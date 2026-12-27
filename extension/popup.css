@@ -63,3 +63,15 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 .update { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .update button { padding: 4px 10px; }
 .version { color: var(--muted); font-size: 12px; }
+.results { list-style: none; margin: 4px 0 8px; padding: 0; max-height: 160px; overflow: auto; }
+.results li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.results li:last-child { border-bottom: 0; }
+.results button, .notice button.small-button { padding: 2px 8px; font-size: 12px; flex: none; }
+.target { border-color: var(--primary); background: var(--soft); }
+.target-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.link-button { background: none; border: 0; padding: 0; color: var(--primary); font-weight: 400; font-size: 12px; text-decoration: underline; }
+.changes { list-style: none; margin: 4px 0 0; padding: 0; }
+.changes li { margin: 0; }
+.changes label { flex-direction: row; align-items: flex-start; gap: 6px; font-weight: 400; margin-bottom: 4px; }
+.changes .was { color: var(--muted); text-decoration: line-through; }
+.changes .empty { color: var(--muted); }
